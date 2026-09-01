@@ -51,8 +51,8 @@ export class PagamentosService {
       mode: 'payment',
       payment_method_types: ['card'],
       line_items: lineItems,
-      success_url: `http://localhost:5173/pedido-confirmado?pedidoId=${pedidoId}`,
-      cancel_url: `http://localhost:5173/checkout`,
+      success_url: `https://site-loja-fit-da-i2ideias.vercel.app/pedido-confirmado?pedidoId=${pedidoId}`,
+      cancel_url: `https://site-loja-fit-da-i2ideias.vercel.app/checkout`,
     });
 
     return { url: session.url };
