@@ -23,6 +23,19 @@ describe('consultarCep', () => {
 		await expect(consultarCep('01310100')).rejects.toThrow();
 	});
 
+	it('se o ViaCEP falhar (ex.: 523 vindo da Cloudflare), usa a BrasilAPI', async () => {
+		const fetchFalso = vi
+			.fn()
+			.mockResolvedValueOnce(new Response('', { status: 523 }))
+			.mockResolvedValueOnce(Response.json({ city: 'Camaragibe', state: 'PE' }));
+		vi.stubGlobal('fetch', fetchFalso);
+		expect(await consultarCep('54759-000')).toEqual({ cidade: 'Camaragibe', uf: 'PE' });
+		expect((fetchFalso.mock.calls[1] as unknown as [string])[0]).toBe('https://brasilapi.com.br/api/cep/v1/54759000');
+
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('', { status: 523 })).mockResolvedValueOnce(new Response('', { status: 404 })));
+		expect(await consultarCep('00000000')).toBeNull();
+	});
+
 	it('frete grátis a partir de R$ 299 em qualquer região', () => {
 		expect(calcularFrete('PE', 298.99)?.valor).toBe(12);
 		expect(calcularFrete('AM', 299)).toMatchObject({ valor: 0, freteGratis: true });

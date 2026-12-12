@@ -282,16 +282,16 @@ describe('frete', () => {
 		expect(JSON.parse((fetch2.mock.calls[2][1] as RequestInit).body as string).messages.at(-1).content).toContain('CEP não encontrado');
 	});
 
-	async function resultadoFerramenta(args: object, viacep: Response | Error) {
-		const fetchFalso = vi
-			.fn()
-			.mockResolvedValueOnce(chamadaFrete(args))
-			.mockImplementationOnce(async () => { if (viacep instanceof Error) throw viacep; return viacep; })
-			.mockResolvedValueOnce(respostaTexto('ok'));
+	// Cada resposta de CEP é uma chamada (ViaCEP e, se ele falhar, BrasilAPI).
+	async function resultadoFerramenta(args: object, ...respostasCep: Response[]) {
+		const fetchFalso = vi.fn().mockResolvedValueOnce(chamadaFrete(args));
+		respostasCep.forEach((r) => fetchFalso.mockResolvedValueOnce(r));
+		fetchFalso.mockResolvedValueOnce(respostaTexto('ok'));
 		vi.stubGlobal('fetch', fetchFalso);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		await responderChat(pedido(oi), envBase, deps());
-		return JSON.parse(JSON.parse((fetchFalso.mock.calls[2][1] as RequestInit).body as string).messages.at(-1).content);
+		const groq = fetchFalso.mock.calls.at(-1) as unknown as [string, RequestInit];
+		return JSON.parse(JSON.parse(groq[1].body as string).messages.at(-1).content);
 	}
 
 	it('valorCompra de R$ 299 pela ferramenta dá frete grátis; 298,99 e negativo não', async () => {
@@ -301,8 +301,8 @@ describe('frete', () => {
 		expect(await resultadoFerramenta({ cep: '01310100', valorCompra: -500 }, sp())).toMatchObject({ valor: 25, freteGratis: false });
 	});
 
-	it('UF fora da tabela e ViaCEP fora do ar viram erro para o modelo', async () => {
+	it('UF fora da tabela e os dois serviços de CEP fora do ar viram erro para o modelo', async () => {
 		expect((await resultadoFerramenta({ cep: '01310100' }, Response.json({ localidade: 'X', uf: 'EX' }))).erro).toContain('Não entregamos');
-		expect((await resultadoFerramenta({ cep: '01310100' }, new Response('', { status: 503 }))).erro).toContain('indisponível');
+		expect((await resultadoFerramenta({ cep: '01310100' }, new Response('', { status: 503 }), new Response('', { status: 503 }))).erro).toContain('indisponível');
 	});
 });

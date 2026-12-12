@@ -24,15 +24,28 @@ export function calcularFrete(uf: string, valorCompra?: number): Frete | null {
 	return { valor: gratis ? 0 : faixa.valor, prazo: faixa.prazo, freteGratis: gratis };
 }
 
-// Devolve cidade e UF do CEP, null se não existe. Lança erro se o ViaCEP estiver fora do ar.
-export async function consultarCep(cepBruto: string): Promise<{ cidade: string; uf: string } | null> {
+type Endereco = { cidade: string; uf: string };
+
+// Devolve cidade e UF do CEP, null se não existe. Lança erro se os dois serviços estiverem fora do ar.
+// O ViaCEP recusa chamadas vindas da Cloudflare (erro 523), então a BrasilAPI é a segunda opção.
+export async function consultarCep(cepBruto: string): Promise<Endereco | null> {
 	// Só 8 números vão para a URL: ninguém consegue montar outro endereço.
 	const cep = cepBruto.replace(/\D/g, '');
 	if (cep.length !== 8) return null;
 
-	const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(5000) });
-	if (resposta.status === 400) return null;
-	if (!resposta.ok) throw new Error(`ViaCEP respondeu ${resposta.status}`);
-	const endereco = (await resposta.json()) as { erro?: unknown; localidade?: string; uf?: string };
-	return endereco.erro || !endereco.uf ? null : { cidade: endereco.localidade ?? '', uf: endereco.uf };
+	try {
+		const resposta = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(4000) });
+		if (resposta.ok) {
+			const e = (await resposta.json()) as { erro?: unknown; localidade?: string; uf?: string };
+			return e.erro || !e.uf ? null : { cidade: e.localidade ?? '', uf: e.uf };
+		}
+	} catch {
+		// Cai para a BrasilAPI.
+	}
+
+	const resposta = await fetch(`https://brasilapi.com.br/api/cep/v1/${cep}`, { signal: AbortSignal.timeout(4000) });
+	if (resposta.status === 404) return null;
+	if (!resposta.ok) throw new Error(`BrasilAPI respondeu ${resposta.status}`);
+	const e = (await resposta.json()) as { city?: string; state?: string };
+	return e.state ? { cidade: e.city ?? '', uf: e.state } : null;
 }
