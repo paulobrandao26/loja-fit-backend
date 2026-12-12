@@ -1,0 +1,61 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Produto {
+  id            String   @id @default(uuid())
+  nome          String
+  descricao     String
+  preco         Float
+  precoPromocional Float?
+  imagem        String
+  categoria     String
+  estoque       Int
+  avaliacao     Float?
+  criadoEm      DateTime @default(now())
+}
+
+model Pedido {
+  id              String   @id @default(uuid())
+  nomeCliente     String
+  emailCliente    String
+  cep             String
+  rua             String
+  numero          String
+  bairro          String
+  cidade          String
+  estado          String
+  total           Float
+  status          String   @default("pendente")
+  itens           ItemPedido[]
+  criadoEm        DateTime @default(now())
+}
+
+model ItemPedido {
+  id          String   @id @default(uuid())
+  pedidoId    String
+  pedido      Pedido   @relation(fields: [pedidoId], references: [id])
+  produtoId   String
+  nomeProduto String
+  precoUnitario Float
+  quantidade  Int
+}
+
+model User {
+  id        String   @id @default(uuid())
+  nome      String
+  email     String   @unique
+  senha     String
+  telefone  String
+  criadoEm  DateTime @default(now())
+}
+
